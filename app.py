@@ -2,6 +2,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
+import matplotlib.pyplot as plt
 import streamlit as st
 import yfinance as yf
 from sqlalchemy import create_engine
@@ -95,7 +96,9 @@ def show_key_metrics(income_statement: pd.DataFrame) -> None:
 
 def show_revenue_chart(income_statement: pd.DataFrame) -> None:
     try:
-        revenue_series = income_statement["Total Revenue"].dropna().sort_index()
+        revenue_series = pd.to_numeric(income_statement["Total Revenue"], errors="coerce")
+        revenue_series = revenue_series.replace([float("inf"), float("-inf")], pd.NA)
+        revenue_series = revenue_series.dropna().sort_index()
     except KeyError:
         st.warning("Revenue chart unavailable because Total Revenue is missing.")
         return
@@ -104,15 +107,15 @@ def show_revenue_chart(income_statement: pd.DataFrame) -> None:
         st.warning("Revenue chart unavailable because revenue data is empty.")
         return
 
-    chart_df = pd.DataFrame(
-        {
-            "Year": revenue_series.index.astype(str),
-            "Revenue": revenue_series.values,
-        }
-    )
-
     st.subheader("Revenue Trend")
-    st.line_chart(chart_df.set_index("Year"))
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(revenue_series.index.astype(str), revenue_series.values, marker="o")
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Revenue")
+    ax.ticklabel_format(style="plain", axis="y")
+    ax.grid(True, alpha=0.3)
+    st.pyplot(fig)
+    plt.close(fig)
 
 
 def create_excel_file(
